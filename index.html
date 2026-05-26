@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Combat Aircraft AI Brain</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #eef2f3;
+            max-width: 1000px;
+            margin: 15px auto;
+            padding: 10px;
+        }
+
+        .chat-container {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            padding: 15px;
+        }
+
+        h2 {
+            color: #2c3e50;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 10px;
+            margin-top: 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 20px;
+        }
+
+        .controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 13px;
+        }
+
+        .mode-toggle {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            cursor: pointer;
+            user-select: none;
+            font-weight: 600;
+            color: #7f8c8d;
+        }
+
+        .mode-toggle input {
+            cursor: pointer;
+            width: 16px;
+            height: 16px;
+        }
+
+        .mode-toggle.active {
+            color: #e67e22;
+        }
+
+        #chatbox {
+            height: 60vh;
+            border: 1px solid #dcdde1;
+            border-radius: 8px;
+            padding: 12px;
+            overflow-y: auto;
+            background: #f8f9fa;
+            margin-bottom: 12px;
+        }
+
+        .input-area {
+            display: flex;
+            gap: 8px;
+        }
+
+        #user-input {
+            flex-grow: 1;
+            padding: 12px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            font-size: 15px;
+        }
+
+        button {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 12px 16px;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        button:hover {
+            background: #2980b9;
+        }
+
+        .user-msg {
+            color: #2980b9;
+            margin-bottom: 12px;
+            padding: 8px;
+            background: #e3f2fd;
+            border-radius: 6px;
+        }
+
+        .ai-msg {
+            color: #2c3e50;
+            margin-bottom: 15px;
+            padding: 8px;
+            background: #f1f2f6;
+            border-radius: 6px;
+            line-height: 1.5;
+            white-space: pre-line;
+            font-size: 14px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="chat-container">
+        <h2>
+            <span>AI Brain (Llama 3.2)</span>
+            <div class="controls">
+                <label class="mode-toggle" id="toggle-label">
+                    <input type="checkbox" id="web-search-mode" onchange="updateToggleStyle()">
+                    🌐 Web Search
+                </label>
+            </div>
+        </h2>
+        <div id="chatbox"></div>
+        <form class="input-area" onsubmit="sendMessage(event)">
+            <input type="text" id="user-input" placeholder="Type your question here..." autocomplete="off">
+            <button type="submit">Ask</button>
+        </form>
+    </div>
+
+    <script>
+        // UNIVERSAL ORIGIN: Automatically scales targets to match whatever IP loaded this site
+
+        // Replace the old const serverBaseURL line with this block:
+        const currentHost = window.location.hostname;
+        const serverBaseURL = (currentHost === "localhost" || currentHost === "127.0.0.1")
+            ? "http://127.0.0.1:8080"
+            : window.location.origin;
+
+
+        function updateToggleStyle() {
+            const checkbox = document.getElementById('web-search-mode');
+            const label = document.getElementById('toggle-label');
+            const inputField = document.getElementById('user-input');
+
+            if (checkbox.checked) {
+                label.classList.add('active');
+                inputField.placeholder = "Search the web...";
+            } else {
+                label.classList.remove('active');
+                inputField.placeholder = "Type your question here...";
+            }
+        }
+
+        async function sendMessage(event) {
+            if (event) event.preventDefault();
+
+            const inputField = document.getElementById('user-input');
+            const chatbox = document.getElementById('chatbox');
+            const webSearchCheckbox = document.getElementById('web-search-mode');
+
+            const query = inputField.value.trim();
+            if (!query) return;
+
+            const webKeywords = ["search", "web", "online", "internet", "google", "find", "live", "rupee", "rupees", "pkr", "dollar", "convert", "elon"];
+            const clientHasKeyword = webKeywords.some(kw => query.toLowerCase().includes(kw));
+            const searchWebRequested = webSearchCheckbox.checked || clientHasKeyword;
+
+            chatbox.innerHTML += `<div class="user-msg"><b>You:</b> ${query}</div>`;
+            inputField.value = '';
+            chatbox.scrollTop = chatbox.scrollHeight;
+
+            const loadingId = "load-" + Date.now();
+            const statusText = searchWebRequested
+                ? "<i>🌐 Searching live web...</i>"
+                : "<i>📁 Checking local vector space...</i>";
+
+            chatbox.innerHTML += `<div class="ai-msg" id="${loadingId}">${statusText}</div>`;
+            chatbox.scrollTop = chatbox.scrollHeight;
+
+            try {
+                // Communicates natively with the server backend /ask path
+                const response = await fetch(`${serverBaseURL}/ask`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        prompt: query,
+                        search_web: searchWebRequested
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP Error Status: ${response.status}`);
+                }
+
+                const data = await response.json();
+
+                // Formats markdown bold tags cleanly to HTML presentation blocks
+                let formattedReply = data.reply
+                    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                    .replace(/\n/g, '<br>');
+
+                document.getElementById(loadingId).innerHTML = `<b>AI Assistant:</b><br>${formattedReply}`;
+                chatbox.scrollTop = chatbox.scrollHeight;
+
+            } catch (error) {
+                console.error("Network Stack Error:", error);
+                document.getElementById(loadingId).innerHTML = `
+                    <span style="color:#d63031;">
+                        <b>Connection Failed:</b> Cannot reach backend server.<br>
+                        <small>Targeting Endpoint: ${serverBaseURL}/ask</small>
+                    </span>`;
+                chatbox.scrollTop = chatbox.scrollHeight;
+            }
+        }
+    </script>
+
+</body>
+
+</html>

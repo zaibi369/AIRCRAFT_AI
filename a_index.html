@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Combat Aircraft AI Brain</title>
+    <style>
+        body { font-family: 'Segoe UI', Arial, sans-serif; background: #eef2f3; max-width: 700px; margin: 30px auto; padding: 10px; }
+        .chat-container { background: white; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); padding: 20px; }
+        h2 { color: #2c3e50; border-bottom: 2px solid #3498db; padding-bottom: 10px; margin-top: 0; }
+        #chatbox { height: 400px; border: 1px solid #dcdde1; border-radius: 8px; padding: 15px; overflow-y: auto; background: #f8f9fa; margin-bottom: 15px; }
+        .input-area { display: flex; gap: 10px; }
+        #user-input { flex-grow: 1; padding: 12px; border: 1px solid #ccc; border-radius: 6px; font-size: 15px; }
+        button { background: #3498db; color: white; border: none; padding: 12px 20px; border-radius: 6px; font-weight: bold; cursor: pointer; }
+        .user-msg { color: #2980b9; margin-bottom: 12px; padding: 8px; background: #e3f2fd; border-radius: 6px; }
+        .ai-msg { color: #2c3e50; margin-bottom: 15px; padding: 8px; background: #f1f2f6; border-radius: 6px; line-height: 1.5; }
+    </style>
+</head>
+<body>
+
+<div class="chat-container">
+    <h2>Combat Aircraft Knowledge Base</h2>
+    <div id="chatbox"></div>
+    <div class="input-area">
+        <input type="text" id="user-input" placeholder="Type your book question here..." onkeydown="if(event.key==='Enter') sendMessage()">
+        <button onclick="sendMessage()">Ask AI</button>
+    </div>
+</div>
+
+<script>
+    async function sendMessage() {
+        const inputField = document.getElementById('user-input');
+        const chatbox = document.getElementById('chatbox');
+        const query = inputField.value.trim();
+        if (!query) return;
+
+        // Display user query layout
+        chatbox.innerHTML += `<div class="user-msg"><b>You:</b> ${query}</div>`;
+        inputField.value = '';
+        chatbox.scrollTop = chatbox.scrollHeight;
+
+        const loadingId = "load-" + Date.now();
+        chatbox.innerHTML += `<div class="ai-msg" id="${loadingId}"><b>AI Assistant:</b><br><i>Searching database and streaming answers...</i></div>`;
+        const aiMessageDiv = document.getElementById(loadingId);
+        chatbox.scrollTop = chatbox.scrollHeight;
+
+        try {
+            // Safe single pipeline network hit to Python backend container
+            const response = await fetch('http://127.0.0', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ prompt: query })
+            });
+
+            // Read the stream tracking variables live word-by-word
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            
+            // Clear the "Searching..." text as soon as network connects
+            aiMessageDiv.innerHTML = "<b>AI Assistant:</b><br>";
+
+            while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                
+                // Append stream characters smoothly across display layout
+                aiMessageDiv.innerHTML += decoder.decode(value, { stream: true });
+                chatbox.scrollTop = chatbox.scrollHeight;
+            }
+
+        } catch (error) {
+            console.error(error);
+            aiMessageDiv.innerHTML = `<span style="color:red;"><b>Error:</b> Data loop failed. Check if server.py is alive in your terminal!</span>`;
+        }
+    }
+</script> 
+
+</body>
+</html>
