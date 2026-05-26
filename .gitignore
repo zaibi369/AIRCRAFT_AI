@@ -1,0 +1,14 @@
+# Ignore compiled executables
+*.exe
+
+# Ignore temporary Code Runner junk files
+tempCodeRunnerFile*
+**/tempCodeRunnerFile*
+
+# Ignore Python runtime cached bytecode modules
+**/__pycache__/
+*.pyc
+
+# Ignore environment config folders
+.env
+venv/
